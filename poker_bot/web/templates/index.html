@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Покерный Бот - Управление</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Arial, sans-serif; background: #0d1421; color: #fff; }
+        
+        .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+        
+        .header { text-align: center; margin-bottom: 30px; }
+        .header h1 { color: #4CAF50; font-size: 2.5em; margin-bottom: 10px; }
+        .header p { color: #888; font-size: 1.1em; }
+        
+        .dashboard { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 30px; }
+        
+        .card { background: #1e2837; border-radius: 10px; padding: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+        .card h3 { color: #4CAF50; margin-bottom: 15px; font-size: 1.3em; }
+        
+        .game-state { grid-column: 1 / -1; }
+        
+        .cards-display { display: flex; gap: 10px; margin: 10px 0; }
+        .card-item { background: #fff; color: #000; padding: 8px 12px; border-radius: 5px; font-weight: bold; min-width: 40px; text-align: center; }
+        
+        .recommendation { background: linear-gradient(135deg, #4CAF50, #45a049); text-align: center; padding: 25px; border-radius: 10px; }
+        .recommendation h4 { font-size: 1.5em; margin-bottom: 10px; }
+        .recommendation .action { font-size: 2em; font-weight: bold; margin: 10px 0; }
+        .recommendation .bet-size { font-size: 1.2em; }
+        
+        .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; }
+        
+        .btn { background: #4CAF50; color: white; border: none; padding: 12px 20px; border-radius: 5px; cursor: pointer; font-size: 1em; transition: background 0.3s; }
+        .btn:hover { background: #45a049; }
+        .btn.danger { background: #f44336; }
+        .btn.danger:hover { background: #da190b; }
+        .btn.secondary { background: #2196F3; }
+        .btn.secondary:hover { background: #1976D2; }
+        
+        .settings { margin-top: 30px; }
+        .setting-group { margin-bottom: 15px; }
+        .setting-group label { display: block; margin-bottom: 5px; color: #ccc; }
+        .setting-group input, .setting-group select { width: 100%; padding: 10px; border: 1px solid #444; background: #2a3441; color: #fff; border-radius: 5px; }
+        
+        .status-indicator { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; }
+        .status-active { background: #4CAF50; }
+        .status-inactive { background: #f44336; }
+        
+        .log-area { background: #000; color: #0f0; font-family: 'Courier New', monospace; padding: 15px; border-radius: 5px; height: 200px; overflow-y: auto; font-size: 0.9em; }
+        
+        @media (max-width: 768px) {
+            .dashboard { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🤖 Покерный Бот</h1>
+            <p>Управление и мониторинг для PPPoker и X-Poker</p>
+        </div>
+
+        <div class="dashboard">
+            <div class="card game-state">
+                <h3>📊 Состояние Игры</h3>
+                <div id="game-info">
+                    <p><span class="status-indicator" id="bot-status"></span>Статус: <span id="status-text">Неактивен</span></p>
+                    <p>Улица: <span id="street">-</span></p>
+                    <p>Банк: $<span id="pot-size">0</span></p>
+                    <p>Мой стек: $<span id="my-stack">0</span></p>
+                    <p>Для колла: $<span id="to-call">0</span></p>
+                </div>
+                
+                <div style="margin-top: 15px;">
+                    <strong>Мои карты:</strong>
+                    <div class="cards-display" id="my-cards"></div>
+                </div>
+                
+                <div style="margin-top: 15px;">
+                    <strong>Общие карты:</strong>
+                    <div class="cards-display" id="community-cards"></div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>🎯 Рекомендация</h3>
+                <div class="recommendation" id="recommendation">
+                    <h4>Ожидание...</h4>
+                    <div class="action" id="rec-action">-</div>
+                    <div class="bet-size" id="rec-bet-size"></div>
+                    <p>Уверенность: <span id="confidence">0%</span></p>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>🎮 Управление</h3>
+                <div class="controls">
+                    <button class="btn" onclick="startBot()">Запуск Автоигры</button>
+                    <button class="btn danger" onclick="stopBot()">Стоп</button>
+                    <button class="btn secondary" onclick="toggleAssist()">Режим Помощи</button>
+                    <button class="btn secondary" onclick="captureScreen()">Скриншот</button>
+                </div>
+            </div>
+
+            <div class="card settings">
+                <h3>⚙️ Настройки</h3>
+                <div class="setting-group">
+                    <label for="aggression">Агрессивность (0.0 - 1.0):</label>
+                    <input type="range" id="aggression" min="0" max="1" step="0.1" value="0.6" oninput="updateSettings()">
+                    <span id="aggression-value">0.6</span>
+                </div>
+                
+                <div class="setting-group">
+                    <label for="bluff-freq">Частота блефа (0.0 - 1.0):</label>
+                    <input type="range" id="bluff-freq" min="0" max="1" step="0.05" value="0.15" oninput="updateSettings()">
+                    <span id="bluff-value">0.15</span>
+                </div>
+                
+                <div class="setting-group">
+                    <label for="mode">Режим работы:</label>
+                    <select id="mode" onchange="updateSettings()">
+                        <option value="manual">Помощник</option>
+                        <option value="auto">Автоигра</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>📝 Лог Активности</h3>
+            <div class="log-area" id="log-area">
+                Бот готов к работе...\n
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let updateInterval;
+        let botActive = false;
+
+        // Загружаем данные при старте
+        document.addEventListener('DOMContentLoaded', function() {
+            updateGameState();
+            loadSettings();
+            updateInterval = setInterval(updateGameState, 2000);
+        });
+
+        async function updateGameState() {
+            try {
+                const response = await fetch('/api/game_state');
+                const result = await response.json();
+                
+                if (result.success) {
+                    const data = result.data;
+                    updateDisplay(data);
+                } else {
+                    logMessage('Ошибка: ' + result.error, 'error');
+                }
+            } catch (error) {
+                logMessage('Ошибка соединения: ' + error.message, 'error');
+            }
+        }
+
+        function updateDisplay(data) {
+            const gameState = data.game_state;
+            const recommendation = data.recommendation;
+
+            // Обновляем информацию об игре
+            document.getElementById('street').textContent = gameState.street || '-';
+            document.getElementById('pot-size').textContent = gameState.pot_size || 0;
+            document.getElementById('my-stack').textContent = gameState.my_stack || 0;
+            document.getElementById('to-call').textContent = gameState.current_bet_to_call || 0;
+
+            // Обновляем карты
+            updateCards('my-cards', gameState.my_cards || []);
+            updateCards('community-cards', gameState.community_cards || []);
+
+            // Обновляем рекомендацию
+            document.getElementById('rec-action').textContent = recommendation.action || '-';
+            const betSizeEl = document.getElementById('rec-bet-size');
+            if (recommendation.bet_size > 0) {
+                betSizeEl.textContent = `Размер: $${recommendation.bet_size.toFixed(2)}`;
+                betSizeEl.style.display = 'block';
+            } else {
+                betSizeEl.style.display = 'none';
+            }
+            
+            document.getElementById('confidence').textContent = 
+                Math.round((recommendation.confidence || 0) * 100) + '%';
+
+            // Обновляем статус
+            const isMyTurn = gameState.is_my_turn;
+            const statusEl = document.getElementById('bot-status');
+            const statusTextEl = document.getElementById('status-text');
+            
+            if (isMyTurn) {
+                statusEl.className = 'status-indicator status-active';
+                statusTextEl.textContent = 'Активен';
+            } else {
+                statusEl.className = 'status-indicator status-inactive';
+                statusTextEl.textContent = 'Ожидание';
+            }
+        }
+
+        function updateCards(elementId, cards) {
+            const container = document.getElementById(elementId);
+            container.innerHTML = '';
+            
+            cards.forEach(card => {
+                const cardEl = document.createElement('div');
+                cardEl.className = 'card-item';
+                cardEl.textContent = card;
+                container.appendChild(cardEl);
+            });
+        }
+
+        async function startBot() {
+            botActive = true;
+            logMessage('🤖 Автоигра запущена', 'success');
+            // Здесь будет API вызов для запуска автоигры
+        }
+
+        function stopBot() {
+            botActive = false;
+            logMessage('⏹️ Бот остановлен', 'warning');
+        }
+
+        function toggleAssist() {
+            logMessage('🧠 Переключен в режим помощника', 'info');
+        }
+
+        function captureScreen() {
+            logMessage('📸 Скриншот сохранен', 'info');
+        }
+
+        async function updateSettings() {
+            const aggression = document.getElementById('aggression').value;
+            const bluffFreq = document.getElementById('bluff-freq').value;
+            const mode = document.getElementById('mode').value;
+
+            document.getElementById('aggression-value').textContent = aggression;
+            document.getElementById('bluff-value').textContent = bluffFreq;
+
+            try {
+                const response = await fetch('/api/settings', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        aggression_factor: parseFloat(aggression),
+                        bluff_frequency: parseFloat(bluffFreq),
+                        mode: mode
+                    })
+                });
+
+                const result = await response.json();
+                if (result.success) {
+                    logMessage('⚙️ Настройки обновлены', 'success');
+                }
+            } catch (error) {
+                logMessage('Ошибка обновления настроек: ' + error.message, 'error');
+            }
+        }
+
+        async function loadSettings() {
+            try {
+                const response = await fetch('/api/settings');
+                const settings = await response.json();
+                
+                document.getElementById('aggression').value = settings.aggression_factor;
+                document.getElementById('bluff-freq').value = settings.bluff_frequency;
+                document.getElementById('mode').value = settings.mode;
+                
+                document.getElementById('aggression-value').textContent = settings.aggression_factor;
+                document.getElementById('bluff-value').textContent = settings.bluff_frequency;
+                
+            } catch (error) {
+                logMessage('Ошибка загрузки настроек: ' + error.message, 'error');
+            }
+        }
+
+        function logMessage(message, type = 'info') {
+            const logArea = document.getElementById('log-area');
+            const timestamp = new Date().toLocaleTimeString();
+            const logEntry = `[${timestamp}] ${message}\n`;
+            
+            logArea.innerHTML += logEntry;
+            logArea.scrollTop = logArea.scrollHeight;
+        }
+    </script>
+</body>
+</html>

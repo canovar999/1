@@ -1,0 +1,37 @@
+# Конфигурация покерного бота
+
+# Основные настройки
+bot:
+  name: "PokerBot"
+  version: "1.0.0"
+  
+# Стратегия
+strategy:
+  aggression_factor: 0.6  # 0.0 - 1.0
+  bluff_frequency: 0.15   # 0.0 - 1.0
+  tight_aggressive: true
+  
+# Компьютерное зрение
+vision:
+  screen_region_auto_detect: true
+  ocr_language: "eng"
+  card_recognition_confidence: 0.8
+  
+# Веб-интерфейс
+web:
+  host: "0.0.0.0"
+  port: 5000
+  debug: false
+  
+# Логирование
+logging:
+  level: "INFO"
+  file: "poker_bot.log"
+  max_size_mb: 10
+  backup_count: 5
+  
+# Безопасность
+security:
+  max_bet_percent: 20  # Максимальный процент от стека на ставку
+  stop_loss_bb: 100    # Стоп-лосс в больших блайндах
+  session_time_limit: 240  # Максимальное время сессии в минутах
