@@ -1,9 +1,10 @@
-# Конфигурация покерного бота
+# Конфигурация покерного бота для Texas Hold'em
 
 # Основные настройки
 bot:
   name: "PokerBot"
   version: "1.0.0"
+  game_type: "Texas Hold'em No-Limit"  # Тип игры
   
 # Стратегия
 strategy:

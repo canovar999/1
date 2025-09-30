@@ -1,5 +1,6 @@
 """
 Адаптивная стратегия покерного бота с возможностью блефа
+Для Texas Hold'em No-Limit (NLHE)
 """
 
 import random
