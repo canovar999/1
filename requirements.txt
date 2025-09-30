@@ -33,3 +33,6 @@ mypy==1.5.1
 # Additional utilities
 click==8.1.7
 tqdm==4.66.1
+
+# Windows-specific dependencies (auto-clicking and window capture)
+pywin32==306

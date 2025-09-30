@@ -43,12 +43,15 @@ def create_app(poker_bot):
             action = data.get('action')
             bet_size = data.get('bet_size', 0)
             
-            # Здесь будет логика выполнения действия
-            # Пока просто возвращаем успех
+            # Используем реальный ActionExecutor
+            from poker_bot.core.action_executor_clean import ActionExecutor
+            executor = ActionExecutor()
+            
+            success = executor.execute_action(action, bet_size)
             
             return jsonify({
-                'success': True,
-                'message': f'Действие {action} выполнено'
+                'success': success,
+                'message': f'Действие {action} {"выполнено" if success else "не выполнено"}'
             })
         except Exception as e:
             return jsonify({
