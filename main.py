@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Главный файл покерного бота
+PKR Money - Bankroll Manager and Analysis Tool
 """
 
 import asyncio
@@ -200,7 +200,7 @@ class PokerBot:
 
 def main():
     """Главная функция"""
-    print("Покерный бот для PPPoker и X-Poker")
+    print("PKR Money - Bankroll Manager v1.0")
     print("=" * 40)
     
     bot = PokerBot()

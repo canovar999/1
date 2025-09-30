@@ -1,5 +1,5 @@
 """
-Веб-интерфейс для управления покерным ботом
+PKR Money - Web Interface for Bankroll Management
 """
 
 from flask import Flask, render_template, jsonify, request

@@ -1,8 +1,9 @@
-# Конфигурация покерного бота для Texas Hold'em
+# PKR Money Configuration
 
 # Основные настройки
 bot:
-  name: "PokerBot"
+  name: "PKR Money"
+  display_name: "PKR Money - Bankroll Manager"  # Название для антидетекции
   version: "1.0.0"
   game_type: "Texas Hold'em No-Limit"  # Тип игры
   
