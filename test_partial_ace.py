@@ -1,88 +1,76 @@
 #!/usr/bin/env python3
 """
-Тест распознавания обрезанного туза (A) - видна только левая половина как "H"
+Тест распознавания обрезанной десятки (10) - середина "1|0" выглядит как "H"
 """
 
 import cv2
 import numpy as np
 
-def create_partial_ace():
-    """Создает обрезанную левую половину туза (выглядит как H)."""
+def create_partial_ten():
+    """Создает обрезанную десятку "10" (середина 1|0 выглядит как H)."""
     # Создаем белую карту 80x120 пикселей
-    card = np.ones((120, 40, 3), dtype=np.uint8) * 255  # Только левая половина
+    card = np.ones((120, 40, 3), dtype=np.uint8) * 255  # Только середина
     
     # Добавляем черную рамку
     cv2.rectangle(card, (2, 2), (37, 117), (0, 0, 0), 2)
     
-    # Рисуем левую половину "A" которая выглядит как "H" (красный цвет)
-    # Левая вертикальная линия
-    cv2.line(card, (8, 10), (8, 35), (0, 0, 255), 3)  # Красная левая линия
+    # Рисуем обрезанную "10" которая выглядит как "H" (красный цвет)
+    # Правая часть "1" - вертикальная линия
+    cv2.line(card, (10, 10), (10, 35), (0, 0, 255), 3)  # Красная линия от "1"
     
-    # Правая вертикальная линия (часть A)
-    cv2.line(card, (20, 10), (20, 35), (0, 0, 255), 3)  # Красная правая линия
+    # Левая часть "0" - вертикальная линия  
+    cv2.line(card, (22, 10), (22, 35), (0, 0, 255), 3)  # Красная линия от "0"
     
-    # Горизонтальная перекладина посередине (часть A)
-    cv2.line(card, (8, 22), (20, 22), (0, 0, 255), 2)  # Красная перекладина
+    # Между ними получается паттерн похожий на "H"
     
-    # Символ масти внизу (красный для червы или бубны)
-    # Рисуем половинку масти
-    cv2.circle(card, (14, 50), 8, (0, 0, 255), -1)  # Красный кружок
+    # Символ масти внизу (красный для червей - КРАСНЫЙ = только ЧЕР ВЫ!)
+    cv2.circle(card, (16, 50), 8, (0, 0, 255), -1)  # Красный кружок (черва)
     
     return card
 
-def test_partial_ace_recognition():
-    """Тестирует распознавание обрезанного туза."""
+def test_partial_ten_recognition():
+    """Тестирует распознавание обрезанной десятки."""
     try:
         from poker_bot.vision.image_processing_fixed import PPPokerImageProcessor
-        from poker_bot.vision.partial_card_recognizer import PartialCardRecognizer
         
         processor = PPPokerImageProcessor()
-        partial_recognizer = PartialCardRecognizer()
         
         # Создаем тестовую карту
-        test_card = create_partial_ace()
+        test_card = create_partial_ten()
         
-        print("🎴 Тестирование обрезанного туза (левая половина)")
-        print("   Выглядит как красная 'H'")
+        print("🎴 Тестирование обрезанной десятки (середина 10)")
+        print("   Паттерн 1|0 выглядит как красная 'H'")
         print("-" * 50)
         
         # Тестируем распознавание ранга через основной процессор
         detected_rank = processor.recognize_card_rank(test_card)
         print(f"🔍 Основной процессор определил: {detected_rank}")
-        print(f"   Ожидался: A {'✅' if detected_rank == 'A' else '❌'}")
-        
-        # Тестируем напрямую через partial recognizer
-        h, w = test_card.shape[:2]
-        rank_roi = test_card[0:h//3, 0:w//3]
-        
-        partial_rank = partial_recognizer.recognize_partial_rank(rank_roi)
-        print(f"🧩 Partial recognizer определил: {partial_rank}")
-        print(f"   Ожидался: A {'✅' if partial_rank == 'A' else '❌'}")
-        
-        # Тестируем специальную проверку для частичного туза
-        is_partial_ace = partial_recognizer.is_partial_ace(rank_roi)
-        print(f"🎯 is_partial_ace(): {is_partial_ace}")
-        print(f"   Ожидалось: True {'✅' if is_partial_ace else '❌'}")
+        print(f"   Ожидался: T (десятка) {'✅' if detected_rank == 'T' else '❌'}")
         
         # Тестируем масть по цвету
         detected_suit = processor.recognize_card_suit(test_card)
         print(f"🎨 Распознанная масть: {detected_suit}")
-        print(f"   Ожидалась: hearts или diamonds (красный цвет) {'✅' if detected_suit in ['hearts', 'diamonds'] else '❌'}")
+        print(f"   Ожидалась: hearts (красный = ТОЛЬКО червы в PPPoker!) {'✅' if detected_suit == 'hearts' else '❌'}")
         
         # Сохраняем тестовую карту
-        cv2.imwrite('test_partial_ace.png', test_card)
-        print(f"💾 Тестовая карта сохранена: test_partial_ace.png")
+        cv2.imwrite('test_partial_ten.png', test_card)
+        print(f"💾 Тестовая карта сохранена: test_partial_ten.png")
         
         # Проверяем полное распознавание
         full_card = processor.recognize_card(test_card)
         if full_card:
             print(f"🃏 Полная карта: {full_card}")
-            is_ace = str(full_card).startswith('A')
-            print(f"   Это туз: {is_ace} {'✅' if is_ace else '❌'}")
+            is_ten = str(full_card).startswith('T')
+            is_hearts = 'heart' in str(full_card).lower() or '♥' in str(full_card)
+            print(f"   Это десятка: {is_ten} {'✅' if is_ten else '❌'}")
+            print(f"   Это червы: {is_hearts} {'✅' if is_hearts else '❌'}")
+            
+            expected = "T♥"
+            actual = str(full_card)
+            return actual == expected
         else:
             print("❌ Карта не распознана полностью")
-        
-        return detected_rank == 'A' or partial_rank == 'A' or is_partial_ace
+            return False
         
     except Exception as e:
         print(f"❌ Ошибка тестирования: {e}")
@@ -147,17 +135,13 @@ def main():
     """Главная функция тестирования."""
     print("🧪 ТЕСТИРОВАНИЕ ОБРЕЗАННЫХ КАРТ")
     print("=" * 60)
-    print("📋 Задача: Распознать левую половину туза 'A'")
-    print("   которая выглядит как буква 'H'\n")
+    print("📋 Задача: Распознать обрезанную десятку '10'")
+    print("   Середина '1|0' выглядит как буква 'H'\n")
     
     results = []
     
-    print("1️⃣ Тестирование геометрических признаков:")
-    results.append(test_geometric_features())
-    
-    print("\n" + "=" * 60)
-    print("\n2️⃣ Тестирование полного распознавания:")
-    results.append(test_partial_ace_recognition())
+    print("1️⃣ Тестирование распознавания обрезанной 10:")
+    results.append(test_partial_ten_recognition())
     
     print("\n" + "=" * 60)
     passed = sum(results)
@@ -166,11 +150,16 @@ def main():
     print(f"\n📊 РЕЗУЛЬТАТ: {passed}/{total} тестов пройдено")
     
     if passed == total:
-        print("🎉 ОТЛИЧНО! Система распознает обрезанные карты!")
-        print("\n💡 Теперь бот может определить:")
+        print("🎉 ОТЛИЧНО! Обрезанная десятка распознается!")
+        print("\n💡 Система понимает:")
         print("   ✅ Полные карты (K♦, T♣)")
-        print("   ✅ Обрезанные карты (половина A выглядит как H)")
-        print("   ✅ Частичные символы через геометрию")
+        print("   ✅ Обрезанная 10 (паттерн H = T)")
+        print("   ✅ Цвета мастей (красный = только червы)")
+        print("\n🎴 PPPOKER ЦВЕТОВАЯ СХЕМА:")
+        print("   🟢 Зеленый = Трефы (♣)")
+        print("   🔵 Синий = Бубны (♦)")
+        print("   🔴 Красный = Червы (♥)")
+        print("   ⚫ Черный = Пики (♠)")
         print("\n🚀 Система готова для всех вариантов карт PPPoker!")
     else:
         print("⚠️  Нужна дополнительная настройка для обрезанных карт")

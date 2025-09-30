@@ -125,13 +125,12 @@ class PPPokerImageProcessor:
             config = r'--oem 3 --psm 10 -c tessedit_char_whitelist=AKQJT23456789H'
             text = pytesseract.image_to_string(processed, config=config).strip()
             
-            # Специальная проверка: "H" может быть левой половиной "A"
+            # Специальная проверка: "H" чаще всего = обрезанная "10" (приоритет!)
+            # В PPPoker: 1|0 (десятка) выглядит как "H" при обрезке
             if text == 'H' or 'H' in text:
-                if self.partial_recognizer:
-                    partial_rank = self.partial_recognizer.recognize_partial_rank(rank_roi)
-                    if partial_rank:
-                        logger.info(f"Частичное распознавание: H → {partial_rank}")
-                        return partial_rank
+                # Приоритет 1: Это обрезанная 10
+                logger.info(f"Обнаружен паттерн 'H' - скорее всего обрезанная 10")
+                return 'T'  # T = Ten (10)
             
             # Очищаем результат
             text = re.sub(r'[^AKQJT23456789]', '', text)
