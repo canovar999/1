@@ -58,6 +58,15 @@ class PPPokerImageProcessor:
             'raise': [(0, 100, 139), (50, 200, 255)],  # Оранжевая кнопка Raise
             'check': [(0, 100, 0), (100, 255, 100)]    # Зеленая кнопка Check
         }
+        
+        # Инициализируем template matching систему
+        try:
+            from poker_bot.vision.card_templates import PPPokerCardTemplates
+            self.card_templates = PPPokerCardTemplates()
+            logger.info("Template matching система инициализирована")
+        except ImportError as e:
+            logger.warning(f"Template matching недоступен: {e}")
+            self.card_templates = None
     
     def preprocess_card_image(self, card_image: np.ndarray) -> np.ndarray:
         """Предобработка изображения карты для лучшего OCR."""
@@ -153,7 +162,7 @@ class PPPokerImageProcessor:
             return self._template_match_suit(suit_roi)
     
     def _detect_suit_by_color(self, suit_roi: np.ndarray) -> Optional[str]:
-        """Определяет масть по цвету (красные/черные)."""
+        """Определяет масть по цвету PPPoker: зеленый=трефы, синий=бубны, красный=червы, черный=пики."""
         if suit_roi is None or suit_roi.size == 0:
             return None
         
@@ -161,41 +170,57 @@ class PPPokerImageProcessor:
         if len(suit_roi.shape) == 3:
             hsv = cv2.cvtColor(suit_roi, cv2.COLOR_BGR2HSV)
             
-            # Диапазон для красного цвета (червы и бубны)
+            # Диапазоны цветов для PPPoker мастей
+            
+            # ЗЕЛЕНЫЙ - Трефы (♣)
+            green_lower = np.array([35, 40, 40])
+            green_upper = np.array([85, 255, 255])
+            green_mask = cv2.inRange(hsv, green_lower, green_upper)
+            green_ratio = np.sum(green_mask > 0) / green_mask.size
+            
+            # СИНИЙ - Бубны (♦)  
+            blue_lower = np.array([100, 50, 50])
+            blue_upper = np.array([130, 255, 255])
+            blue_mask = cv2.inRange(hsv, blue_lower, blue_upper)
+            blue_ratio = np.sum(blue_mask > 0) / blue_mask.size
+            
+            # КРАСНЫЙ - Червы (♥)
             red_lower1 = np.array([0, 50, 50])
             red_upper1 = np.array([10, 255, 255])
             red_lower2 = np.array([160, 50, 50])
             red_upper2 = np.array([180, 255, 255])
-            
             red_mask1 = cv2.inRange(hsv, red_lower1, red_upper1)
             red_mask2 = cv2.inRange(hsv, red_lower2, red_upper2)
             red_mask = cv2.bitwise_or(red_mask1, red_mask2)
-            
             red_ratio = np.sum(red_mask > 0) / red_mask.size
             
-            if red_ratio > 0.1:  # Если есть значительное количество красных пикселей
-                # Различаем червы и бубны по форме (приблизительно)
-                contours, _ = cv2.findContours(red_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-                if contours:
-                    # Очень простая эвристика: бубны более "угловатые"
-                    largest_contour = max(contours, key=lambda c: cv2.contourArea(c))
-                    approx = cv2.approxPolyDP(largest_contour, 0.02 * cv2.arcLength(largest_contour, True), True)
-                    if len(approx) > 6:  # Более сложная форма = червы
-                        return 'hearts'
-                    else:  # Более простая форма = бубны
-                        return 'diamonds'
-                return 'hearts'  # По умолчанию червы для красного
+            # Определяем масть по наиболее представленному цвету
+            color_ratios = {
+                'clubs': green_ratio,      # Зеленый = Трефы
+                'diamonds': blue_ratio,    # Синий = Бубны
+                'hearts': red_ratio        # Красный = Червы
+            }
+            
+            # Находим цвет с максимальным соотношением
+            best_suit = max(color_ratios.items(), key=lambda x: x[1])
+            
+            # Возвращаем масть если цвета достаточно (порог 5%)
+            if best_suit[1] > 0.05:
+                logger.debug(f"Detected suit by color: {best_suit[0]} ({best_suit[1]:.2%})")
+                return best_suit[0]
         
-        return None  # Черные масти определяем через template matching
+        # Если цветная детекция не сработала, возвращаем пики (черный по умолчанию)
+        return 'spades'
     
     def _template_match_rank(self, rank_roi: np.ndarray) -> Optional[str]:
         """Template matching для рангов карт."""
-        # Простейшая реализация - анализ формы символов
         if rank_roi is None or rank_roi.size == 0:
             return None
         
-        # Здесь можно добавить более сложную логику template matching
-        # Пока возвращаем None - фокусируемся на OCR
+        # Используем систему template matching если доступна
+        if self.card_templates:
+            return self.card_templates.match_card_rank(rank_roi, threshold=0.7)
+        
         return None
     
     def _template_match_suit(self, suit_roi: np.ndarray) -> Optional[str]:
@@ -203,7 +228,11 @@ class PPPokerImageProcessor:
         if suit_roi is None or suit_roi.size == 0:
             return None
         
-        # Анализ формы для черных мастей
+        # Используем систему template matching если доступна
+        if self.card_templates:
+            return self.card_templates.match_card_suit(suit_roi, threshold=0.7)
+        
+        # Fallback - анализ формы для черных мастей
         if len(suit_roi.shape) == 3:
             gray = cv2.cvtColor(suit_roi, cv2.COLOR_BGR2GRAY)
         else:
