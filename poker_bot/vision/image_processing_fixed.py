@@ -67,6 +67,15 @@ class PPPokerImageProcessor:
         except ImportError as e:
             logger.warning(f"Template matching недоступен: {e}")
             self.card_templates = None
+        
+        # Инициализируем систему распознавания частичных карт
+        try:
+            from poker_bot.vision.partial_card_recognizer import PartialCardRecognizer
+            self.partial_recognizer = PartialCardRecognizer()
+            logger.info("Partial card recognizer инициализирован")
+        except ImportError as e:
+            logger.warning(f"Partial recognizer недоступен: {e}")
+            self.partial_recognizer = None
     
     def preprocess_card_image(self, card_image: np.ndarray) -> np.ndarray:
         """Предобработка изображения карты для лучшего OCR."""
@@ -100,7 +109,7 @@ class PPPokerImageProcessor:
         return cleaned
     
     def recognize_card_rank(self, card_image: np.ndarray) -> Optional[str]:
-        """Распознает ранг карты (A, K, Q, J, T, 9-2)."""
+        """Распознает ранг карты (A, K, Q, J, T, 9-2), включая частичные/обрезанные изображения."""
         if card_image is None or card_image.size == 0:
             return None
         
@@ -113,8 +122,16 @@ class PPPokerImageProcessor:
         
         try:
             # OCR с ограниченным набором символов
-            config = r'--oem 3 --psm 10 -c tessedit_char_whitelist=AKQJT23456789'
+            config = r'--oem 3 --psm 10 -c tessedit_char_whitelist=AKQJT23456789H'
             text = pytesseract.image_to_string(processed, config=config).strip()
+            
+            # Специальная проверка: "H" может быть левой половиной "A"
+            if text == 'H' or 'H' in text:
+                if self.partial_recognizer:
+                    partial_rank = self.partial_recognizer.recognize_partial_rank(rank_roi)
+                    if partial_rank:
+                        logger.info(f"Частичное распознавание: H → {partial_rank}")
+                        return partial_rank
             
             # Очищаем результат
             text = re.sub(r'[^AKQJT23456789]', '', text)
@@ -124,11 +141,25 @@ class PPPokerImageProcessor:
                 if rank in Card.RANKS:
                     return rank
             
-            # Если OCR не сработал, пробуем template matching
+            # Если OCR не сработал, пробуем частичное распознавание
+            if self.partial_recognizer:
+                partial_rank = self.partial_recognizer.recognize_partial_rank(rank_roi)
+                if partial_rank:
+                    logger.info(f"Частичное распознавание: {partial_rank}")
+                    return partial_rank
+            
+            # Если и это не сработало, пробуем template matching
             return self._template_match_rank(rank_roi)
             
         except Exception as e:
             logger.debug(f"Ошибка OCR ранга: {e}")
+            
+            # Fallback на частичное распознавание
+            if self.partial_recognizer:
+                partial_rank = self.partial_recognizer.recognize_partial_rank(rank_roi)
+                if partial_rank:
+                    return partial_rank
+            
             return self._template_match_rank(rank_roi)
     
     def recognize_card_suit(self, card_image: np.ndarray) -> Optional[str]:
