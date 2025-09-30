@@ -100,7 +100,8 @@ def test_geometric_features():
         contours, _ = cv2.findContours(binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         
         if contours:
-            main_contour = max(contours, key=cv2.contourArea)
+            # Сортировка контуров по площади
+            main_contour = max(contours, key=lambda c: cv2.contourArea(c))
             features = recognizer._extract_geometric_features(main_contour, binary)
             
             print("\n🔬 Геометрические признаки обрезанного туза:")

@@ -111,7 +111,8 @@ class PartialCardRecognizer:
             return None
         
         # Берем самый большой контур
-        main_contour = max(contours, key=cv2.contourArea)
+        # Используем функцию сортировки по площади
+        main_contour = max(contours, key=lambda c: cv2.contourArea(c))
         
         # Геометрические признаки
         features = self._extract_geometric_features(main_contour, binary)
