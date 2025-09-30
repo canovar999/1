@@ -1,7 +1,12 @@
-# 🤖 PPPoker Bot - Complete Implementation with Real Color Detection
+# 🎴 PKR Money v1.0 - Complete Poker Bot Implementation
 
 ## 🎯 **OVERVIEW**  
-This PR delivers a **fully functional poker bot** for PPPoker with **validated real-world color detection**, advanced computer vision, automated actions, and human-like behavior simulation.
+This PR delivers a **fully functional poker bot** for PPPoker and X-Poker with **validated real-world color detection**, advanced computer vision, automated actions, human-like behavior simulation, and comprehensive documentation.
+
+**Game Type:** Texas Hold'em No-Limit (NLHE)  
+**Bot Name:** PKR Money - Bankroll Manager (stealth naming)  
+**Version:** 1.0.0  
+**Status:** ✅ PRODUCTION READY
 
 ## 🎨 **NEW: PPPoker Color-Based Card Recognition**
 
